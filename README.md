@@ -84,7 +84,13 @@ Sharing the starting point is optional. It must be a valid fix no older than 60 
 
 ## Mac build (.dmg)
 
-On a Mac with Python 3.12 installed (python.org installer or Homebrew), open Terminal in this folder and run `bash build_mac.sh`. It creates dist/Wayline.app and dist/Wayline.dmg. Open the .dmg and drag Wayline to Applications. The app isn't signed, so the first time, right-click it and choose Open. On macOS no Apple Devices app is needed; plug in the iPhone, unlock it and tap Trust.
+On a Mac with Python 3.12 and Xcode command line tools:
+
+1. Find your signing identity: `security find-identity -v -p codesigning` (the "Developer ID Application" line).
+2. Once, save notarization credentials: `xcrun notarytool store-credentials wayline-notary --apple-id you@example.com --team-id TEAMID` (it asks for an app-specific password from appleid.apple.com).
+3. Build: `DEVELOPER_ID="Developer ID Application: Your Name (TEAMID)" bash build_mac.sh`
+
+You get dist/Wayline-3.2.dmg, signed with your Developer ID, notarized by Apple and stapled, so it opens on any Mac with no warnings. Without DEVELOPER_ID the script makes an unsigned build for testing. On macOS no Apple Devices app is needed; plug in the iPhone, unlock it and tap Trust.
 
 ## Both builds from GitHub
 
