@@ -7,7 +7,7 @@ const paths=['M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21z M
 const tips=['Click the map to drop a marker','Click a start, then a finish','Click the map to add stops in order','Click a start, then drag the stick or use WASD']
 let api,state={saved:[],recent:[],prefs:{}},queue=Promise.resolve(),timer,mode=0,pts=[],road=[],pos=null,job=null,dir=[0,0],drag=false,revision=0
 let run={done:0,t:0},noise={x:0,y:0,v:0},sendTimer=null,routeLen=0,stopsAt=[0]
-let simOn=false,simCleared=false,phones=[],scanning=false,linked=false,busy=false,start=null,sending=false,epoch=0,scanError=''
+let simOn=false,simCleared=false,autoTried=false,phones=[],scanning=false,linked=false,busy=false,start=null,sending=false,epoch=0,scanError=''
 const prefs=()=>state.prefs||(state.prefs={})
 
 /* ---------- map ---------- */
@@ -337,6 +337,7 @@ async function scan(){
  if(!phones.length)$('targets').add(new Option('No device',''))
  if(phones.some(d=>d.key===old))$('targets').value=old
  scanning=false;controls()
+ if(!$('guide').open)autoStart()
 }
 function setStart(p){start=p;show('base',true);if(mode>3)select(0);pts=[p];road=[];render();focus(p,16)}
 function parseStart(raw){
@@ -388,17 +389,23 @@ async function simStop(){
  try{await api.sim_stop()}finally{busy=false;simOn=false;epoch++;controls();scan();note('Stopped. Your iPhone is back on its real location.')}
 }
 $('simEnd').onclick=simStop
-$('simGo').onclick=async()=>{
+$('simGo').onclick=()=>startSim(false)
+async function startSim(auto){
  if(busy||linked||simOn||!chosen())return
- busy=true;controls();feedback('Connecting to your iPhone… the first time can take a minute.')
+ busy=true;controls();feedback('Connecting to your iPhone… the first time can take a minute.');if(auto)note('iPhone found. Connecting… the first time can take a minute.')
  try{
   const r=await api.sim_start(chosen().key)
-  if(r.error)return feedback(r.error)
+  if(r.error){feedback(r.error);if(auto)note(r.error,true);return}
   simOn=true;simCleared=false;epoch++;feedback()
   if(!pos){const c=map.getCenter().wrap();if(mode>3)select(0);pts=[[c.lat,c.lng]];road=[];render()}
   $('phones').close();note('Your iPhone now uses the marker as its location. Click the map to move it.')
  }catch{feedback('Could not start. Unlock the iPhone and try again.')}
  finally{busy=false;controls()}
+}
+function autoStart(){
+ const d=phones.find(x=>x.paired&&x.transport==='USB')
+ if(!api||!d||autoTried||simOn||linked||busy||prefs().autoStart===false)return
+ autoTried=true;$('targets').value=d.key;startSim(true)
 }
 async function push(){
  if(!(linked||simOn)||busy||sending)return
@@ -432,6 +439,7 @@ const mapStyle=chips('mapStyle',[['Streets',false],['Satellite',true]],false,v=>
 $('followDefault').onchange=()=>{prefs().follow=$('followDefault').checked;$('follow').ariaPressed=String(prefs().follow);persist()}
 $('stopNumbers').onchange=()=>{prefs().numbers=$('stopNumbers').checked;render();persist()}
 $('warnPhone').onchange=()=>{prefs().warnPhone=$('warnPhone').checked;phoneWarning();persist()}
+$('autoStart').onchange=()=>{prefs().autoStart=$('autoStart').checked;persist()}
 $('newsPopup').onchange=()=>{prefs().newsPopup=$('newsPopup').checked;persist()}
 $('openGuide').onclick=()=>guide(0)
 $('openNews').onclick=()=>select(5)
@@ -447,7 +455,7 @@ $('resetPrefs').onclick=()=>{
 }
 function settingsView(){
  $('followDefault').checked=prefs().follow!==false;$('stopNumbers').checked=prefs().numbers!==false
- $('warnPhone').checked=prefs().warnPhone!==false;$('newsPopup').checked=prefs().newsPopup!==false
+ $('warnPhone').checked=prefs().warnPhone!==false;$('autoStart').checked=prefs().autoStart!==false;$('newsPopup').checked=prefs().newsPopup!==false
  accent.refresh();mapStyle.set(map.hasLayer(air))
 }
 
