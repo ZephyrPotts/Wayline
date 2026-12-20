@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Wayline</title>
+<style>@@leaflet.css</style><style>@@style.css</style>
+<body>
+<main id="map" aria-label="Route map"></main>
+
+<nav>
+ <svg viewBox="0 0 32 32" class="brand" aria-label="Wayline"><path d="M4 8L10 25L16 13L22 25L28 8"/><circle cx="4" cy="8" r="2.4"/><circle cx="28" cy="8" r="2.4"/></svg>
+ <div id="tabs"></div>
+</nav>
+
+<aside>
+ <h1 id="heading">Explore</h1>
+ <div class="state"><span class="dot" id="dot"></span><b id="stateWord">Ready</b><span id="stateSub"></span></div>
+
+ <div id="tools">
+  <form id="query"><input id="address" aria-label="Place or coordinates" placeholder="Place or latitude, longitude" maxlength="200"><button>Find</button></form>
+  <div id="results"></div>
+  <p id="tip"></p>
+  <div id="points"></div>
+  <div class="chips" id="stopTools"><button id="undo">Undo last</button><button id="reverse">Reverse</button><button id="copy">Copy position</button></div>
+
+  <section id="route">
+   <span class="lbl">Travel by</span><div class="chips" id="profile"></div>
+   <span class="lbl">Repeat</span><div class="chips" id="repeat"></div>
+   <div class="row" id="lapsRow"><span class="lbl">Trips</span><div class="stepper"><button id="lapsDown" aria-label="Fewer trips">−</button><input id="laps" type="number" min="1" max="999" value="1" aria-label="Trips"><button id="lapsUp" aria-label="More trips">+</button></div></div>
+   <button id="snap" class="wide">Follow roads</button>
+  </section>
+
+  <section id="motion">
+   <div class="row"><span class="lbl">Speed</span><output id="speed"></output></div>
+   <input id="range" type="range" aria-label="Speed" min="1" max="120" value="5">
+   <div class="chips" id="presets"><button>Walk</button><button>Jog</button><button>Cycle</button><button>Drive</button></div>
+  </section>
+
+  <section id="realism">
+   <span class="lbl">Pause at each stop</span><div class="chips" id="dwell"></div>
+   <span class="lbl">GPS drift</span><div class="chips" id="drift"></div>
+   <span class="lbl">Speed variation</span><div class="chips" id="vary"></div>
+  </section>
+
+  <section id="stick">
+   <div id="pad" tabindex="0" role="group" aria-label="Use arrow keys or WASD to move"><i></i></div>
+   <label class="toggle"><span>Keep moving on release</span><input type="checkbox" id="auto"><b></b></label>
+  </section>
+
+  <div class="row"><button class="primary" id="play">Start</button><button id="clear">Clear</button></div>
+  <div class="row"><button id="save">Save</button><button id="import">Import GPX</button><button id="export">Export GPX</button></div>
+ </div>
+
+ <section id="library"></section>
+
+ <section id="news"></section>
+
+ <section id="prefs">
+  <div class="group">
+   <h2>Appearance</h2>
+   <label class="toggle"><span>Light theme</span><input type="checkbox" id="light"><b></b></label>
+   <span class="lbl">Accent colour</span><div class="chips swatches" id="accent"></div>
+   <span class="lbl">Map style</span><div class="chips" id="mapStyle"></div>
+  </div>
+  <div class="group">
+   <h2>Map</h2>
+   <label class="toggle"><span>Follow the marker when it moves</span><input type="checkbox" id="followDefault" checked><b></b></label>
+   <label class="toggle"><span>Number the stops on the map</span><input type="checkbox" id="stopNumbers" checked><b></b></label>
+  </div>
+  <div class="group">
+   <h2>App test</h2>
+   <span class="lbl">Send position to the app</span><div class="chips" id="rate"></div>
+   <p>How often the linked debug app gets a new fix. The receiver drops the link after 8 seconds without one.</p>
+   <label class="toggle"><span>Warn when no iPhone is connected</span><input type="checkbox" id="warnPhone" checked><b></b></label>
+  </div>
+  <div class="group">
+   <h2>Notifications</h2>
+   <label class="toggle"><span>Show what’s new after an update</span><input type="checkbox" id="newsPopup" checked><b></b></label>
+  </div>
+  <div class="group">
+   <h2>Shortcuts</h2>
+   <dl class="keys"><dt><kbd>T</kbd></dt><dd>Explore</dd><dt><kbd>J</kbd></dt><dd>Joystick</dd><dt><kbd>F</kbd></dt><dd>Save position</dd><dt><kbd>R</kbd></dt><dd>Clear</dd><dt><kbd>Z</kbd></dt><dd>Undo last stop</dd><dt><kbd>C</kbd></dt><dd>Copy position</dd><dt><kbd>Space</kbd></dt><dd>Start, pause or resume</dd><dt><kbd>WASD</kbd></dt><dd>Move in Joystick</dd></dl>
+  </div>
+  <div class="group">
+   <h2>Help</h2>
+   <div class="chips"><button id="openGuide">Run setup guide</button><button id="openNews">What’s new</button></div>
+  </div>
+  <div class="group">
+   <h2>Your data</h2>
+   <p>Favourites, recent places and settings stay on this computer.</p>
+   <div class="chips"><button id="wipeRecent">Clear recent places</button><button id="resetPrefs">Reset settings</button></div>
+  </div>
+  <div class="group about">
+   <svg viewBox="0 0 32 32" class="aboutLogo" aria-hidden="true"><rect width="32" height="32" rx="8"/><path d="M7 10.5L11.3 22L16 13.6L20.7 22L25 10.5"/><circle cx="7" cy="10.5" r="2.3"/><circle cx="25" cy="10.5" r="2.3"/></svg>
+   <div><b id="ver">Wayline 3.2</b><span>Made by Zephyr</span><span class="free">Completely free for all users</span></div>
+  </div>
+ </section>
+</aside>
+
+<div id="actions"><button id="endTest" class="danger" hidden>End test</button><button id="base" hidden>iPhone start</button><button id="tiles">Satellite</button><button id="follow" aria-pressed="true">Follow</button></div>
+
+<footer>
+ <strong>Wayline</strong>
+ <button id="device" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.6"/><path d="M10.5 5.5h3"/></svg><span id="deviceName">Checking iPhones…</span><small id="deviceSub"></small></button>
+ <span id="status">Map preview</span>
+ <output id="coords"></output>
+ <span class="grow"></span>
+ <span class="fstat"><b id="sTotal">0</b> km</span>
+ <span class="fstat">done <b id="sDone">0</b></span>
+ <span class="fstat">left <b id="sEta">–</b></span>
+ <span class="fstat"><b id="sTime">0:00</b></span>
+ <span class="fstat" id="legText"></span>
+</footer>
+
+<div id="notice" role="status" hidden></div>
+
+<div id="nophone" role="alert" hidden>
+ <div class="warnIcon"><svg viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.6"/><path d="M12 8v5M12 16.2v.1"/></svg></div>
+ <h2>No iPhone connected</h2>
+ <p id="nophoneText">Plug your iPhone in with a USB cable and unlock it. You can still plan routes in preview.</p>
+ <div class="row"><button id="npGuide">Setup guide</button><button id="npScan">Check again</button><button class="primary" id="npDismiss">Continue in preview</button></div>
+</div>
+
+<div id="whatsnew" role="status" hidden>
+ <button class="x" id="wnClose" aria-label="Minimise">×</button>
+ <span class="badge" id="wnBadge">New · v3.2</span>
+ <h3 id="wnTitle">Wayline 3.2 is here</h3>
+ <ul id="wnList"></ul>
+ <p class="free">Completely free for all users</p>
+ <div class="row"><button class="primary" id="wnRead">Read the news</button></div>
+ <i class="timer"><u id="wnTimer"></u></i>
+</div>
+<button id="wnPill" hidden><span class="pdot"></span><span id="wnPillText">What’s new in 3.2</span></button>
+
+<dialog id="guide" aria-labelledby="gTitle">
+ <div class="gTop"><span id="gStep">Step 1 of 5</span><button id="gSkip" class="small">Skip</button></div>
+ <div class="gArt" id="gArt"></div>
+ <h1 id="gTitle"></h1>
+ <div id="gBody"></div>
+ <div class="gDots" id="gDots"></div>
+ <div class="row"><button id="gBack">Back</button><button class="primary" id="gNext">Next</button></div>
+</dialog>
+<dialog id="nameDlg"><form id="editor"><h2>Name</h2><input id="title" required maxlength="64" aria-label="Name"><div class="row"><button type="button" id="cancel">Cancel</button><button class="primary">Save</button></div></form></dialog>
+<dialog id="phones" aria-labelledby="deviceTitle">
+ <div class="row"><h1 id="deviceTitle">iPhone</h1><button class="small" id="done">Done</button></div>
+ <div class="row"><select id="targets" aria-label="Available phones"></select><button class="small" id="scan">Refresh</button></div>
+ <p id="details"></p>
+ <section id="pair">
+  <h2>Link a development app</h2>
+  <p>Open your app’s debug build on the iPhone. Tap Start Wayline and enter the code below.</p>
+  <form class="row" id="pairForm"><input id="code" class="mono" placeholder="6-digit code" aria-label="Code shown in the app" maxlength="6" pattern="[0-9]{6}" required inputmode="numeric"><button id="link" class="primary">Link test</button></form>
+  <p>Requires the Wayline receiver in your app. Linking sends the current marker only to that build. Other apps keep their usual location.</p>
+ </section>
+ <section hidden id="linked">
+  <h2 id="appName">Connected</h2>
+  <p id="linkInfo"></p><button id="disconnect" class="danger">End test</button>
+ </section>
+ <section><h2>Set a start manually</h2><p>Enter the coordinates shown in Compass on your iPhone. This replaces the current route.</p>
+  <form id="manual" class="row"><input id="point" aria-label="Starting coordinates" placeholder="Latitude, longitude" required><button class="small">Use start</button></form></section>
+ <p role="status" id="feedback"></p>
+</dialog>
+<script>@@leaflet.js</script>
+<script>@@app.js</script></body></html>
