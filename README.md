@@ -78,6 +78,10 @@ Sharing the starting point is optional. It must be a valid fix no older than 60 
 - Bottom bar shows route length, distance done, time left, elapsed time, current leg and a progress ring.
 - macOS support: library stored in ~/Library/Application Support/Wayline.
 
+## Windows installer
+
+`installer.nsi` builds Wayline-3.2-Setup.exe with NSIS (`makensis installer.nsi`). Build the app first with PyInstaller using `--onedir` so `dist\Wayline` exists. It installs per user to %LOCALAPPDATA%\Programs\Wayline with Start menu and Desktop shortcuts and an entry in Apps for uninstalling.
+
 ## Mac build (.dmg)
 
 On a Mac with Python 3.12 installed (python.org installer or Homebrew), open Terminal in this folder and run `bash build_mac.sh`. It creates dist/Wayline.app and dist/Wayline.dmg. Open the .dmg and drag Wayline to Applications. The app isn't signed, so the first time, right-click it and choose Open. On macOS no Apple Devices app is needed; plug in the iPhone, unlock it and tap Trust.
