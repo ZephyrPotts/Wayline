@@ -1,6 +1,30 @@
 """Read paired device labels and exchange test inputs with the selected development app."""
 import asyncio
+import os
 import sys
+import time
+import traceback
+from pathlib import Path
+
+LOG = (Path(os.environ.get('APPDATA', Path.home())) / 'Wayline' / 'wayline.log') if os.name == 'nt' \
+    else Path.home() / 'Library' / 'Logs' / 'Wayline.log' if sys.platform == 'darwin' \
+    else Path.home() / '.wayline.log'
+
+
+def log_error(where, error):
+    """Keep the full traceback so problems on a real phone can be diagnosed."""
+    try:
+        LOG.parent.mkdir(parents=True, exist_ok=True)
+        with open(LOG, 'a', encoding='utf8') as f:
+            f.write(f"\n--- {time.strftime('%Y-%m-%d %H:%M:%S')} {where}\n")
+            f.write(''.join(traceback.format_exception(type(error), error, error.__traceback__)))
+    except Exception:
+        pass
+
+
+def short(error):
+    text = f'{type(error).__name__}: {error}'.strip()
+    return text if len(text) < 220 else text[:217] + '...'
 import json
 import secrets
 import threading
@@ -22,7 +46,8 @@ class Phones:
             f = asyncio.run_coroutine_threadsafe(asyncio.wait_for(coro, seconds), self.loop)
             try:
                 return f.result(seconds + 1)
-            except Exception:
+            except BaseException as error:
+                log_error('call', error)
                 f.cancel()
                 if sys.platform == 'darwin':
                     return {'error': 'Unlock the phone and check the USB cable.'}
@@ -140,6 +165,15 @@ class Phones:
     # when Wayline stops it or closes, so the phone returns to its real GPS.
 
     async def sim_start(self, key):
+        try:
+            return await self._sim_start(key)
+        except BaseException as error:
+            log_error('sim_start', error)
+            if isinstance(error, asyncio.CancelledError):
+                return {'error': 'Starting took too long. Unlock the iPhone and try again.'}
+            return {'error': 'Could not start (' + short(error) + '). Full details are in ' + str(LOG)}
+
+    async def _sim_start(self, key):
         from pymobiledevice3.remote.rsd_tunnel import PreferredRsdTunnel
         from pymobiledevice3.services.mobile_image_mounter import auto_mount
         from pymobiledevice3.services.dvt.instruments.dvt_provider import DvtProvider
@@ -171,19 +205,20 @@ class Phones:
             return {'ok': True, 'version': rsd.product_version}
         except (DeveloperModeIsNotEnabledError, DeveloperModeError):
             msg = 'Turn on Developer Mode on the iPhone (Settings, Privacy & Security, Developer Mode), restart it, then try again.'
-        except (Exception, asyncio.CancelledError) as error:
+        except BaseException as error:
             if isinstance(error, asyncio.CancelledError):
                 await self._close(tunnel, dvt, loc)
                 raise
+            log_error('sim_start/' + step, error)
             text = str(error).lower()
             if 'developer mode' in text:
                 msg = 'Turn on Developer Mode on the iPhone (Settings, Privacy & Security, Developer Mode), restart it, then try again.'
             elif step == 'connect':
-                msg = 'Could not connect. Unlock the iPhone, keep it plugged in by USB and tap Trust if asked.'
+                msg = 'Could not connect to the iPhone (' + short(error) + '). Unlock it, keep it plugged in and tap Trust if asked.'
             elif step == 'mount':
-                msg = 'Could not load Apple\u2019s developer tools onto the iPhone. Check your internet connection, unlock the phone and try again.'
+                msg = 'Could not load Apple\u2019s developer tools onto the iPhone (' + short(error) + '). Check your internet, unlock the phone and try again.'
             else:
-                msg = 'The iPhone refused location simulation. Unlock it, check Developer Mode is on and try again.'
+                msg = 'The iPhone refused location simulation (' + short(error) + ').'
         await self._close(tunnel, dvt, loc)
         return {'error': msg}
 

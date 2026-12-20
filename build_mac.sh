@@ -33,7 +33,7 @@ python -m PyInstaller --noconfirm --windowed --name Wayline \
   --icon wayline.icns \
   --osx-bundle-identifier com.zephyr.wayline \
   --add-data "ui:ui" \
-  --collect-all webview --collect-all pymobiledevice3 --collect-all pmd_pytcp --collect-all pytun_pmd3 --collect-all pmd_net_addr --collect-all pmd_net_proto --collect-data pygnuutils \
+  --collect-all webview --collect-all pymobiledevice3 --collect-all pmd_pytcp --collect-all pytun_pmd3 --collect-all pmd_net_addr --collect-all pmd_net_proto --collect-data pygnuutils --recursive-copy-metadata pymobiledevice3 --collect-all pyimg4 \
   app.py
 
 APP=dist/Wayline.app
