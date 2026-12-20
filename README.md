@@ -1,4 +1,4 @@
-# Wayline 3.2 for iPhone app testing
+# Wayline 3.3
 
 ![Wayline](docs/images/Wayline_promo_1_hero.png)
 
@@ -58,6 +58,16 @@ For UIKit, retain the source on the main actor and use UIHostingController(rootV
 The receiver uses a loopback-only TCP listener on the phone, port 49737, and a short session code. The desktop uses Apple USB multiplexing. Use a trusted PC. Test locations are ordinary values delivered to your code. Other apps, system location services and built-in map user-location indicators are unaffected.
 
 Sharing the starting point is optional. It must be a valid fix no older than 60 seconds within the map bounds. A planned route takes priority over a supplied starting point. Use Clear and then iPhone start to place the marker there. Loading tiles reveals the displayed area to OpenStreetMap or Esri. Online search and routing send queries and stops to Nominatim and routing.openstreetmap.de respectively. Favourites, recent clicks and theme share Wayline 2's local library in %APPDATA%\Wayline. Avoid saving edits in both versions at once.
+
+## Change your iPhone's location (new in 3.3)
+
+1. On the iPhone, turn on **Developer Mode** (Settings › Privacy & Security › Developer Mode) and restart.
+2. Plug it in by USB, unlock it and tap Trust.
+3. In Wayline, click the phone button and press **Start on iPhone**. The first start downloads and mounts Apple's developer disk image, which needs internet and takes about a minute.
+4. Click the map, plan a route or use the joystick. The whole phone follows.
+5. **Stop** (or closing Wayline) returns the phone to its real GPS.
+
+This uses Apple's developer location simulation, the same feature as Xcode's Simulate Location, through pymobiledevice3's userspace tunnel. No admin rights, no extra software. It changes the location every app sees, including Find My, so anyone you share your location with sees the simulated one while it's on.
 
 ## What's new in 3.2
 

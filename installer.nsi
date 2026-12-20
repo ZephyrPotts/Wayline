@@ -2,7 +2,7 @@ Unicode true
 Target amd64-unicode
 !include "MUI2.nsh"
 !define APP "Wayline"
-!define VER "3.2"
+!define VER "3.3"
 !define PUB "Zephyr"
 !define UNINST "Software\Microsoft\Windows\CurrentVersion\Uninstall\Wayline"
 Name "${APP} ${VER}"
@@ -12,7 +12,7 @@ InstallDirRegKey HKCU "Software\Wayline" "InstallDir"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
 BrandingText "Wayline ${VER} · Made by Zephyr · Free for everyone"
-VIProductVersion "3.2.0.0"
+VIProductVersion "3.3.0.0"
 VIAddVersionKey "ProductName" "Wayline"
 VIAddVersionKey "CompanyName" "Zephyr"
 VIAddVersionKey "FileDescription" "Wayline Setup"

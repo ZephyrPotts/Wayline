@@ -4,7 +4,7 @@ import xml.etree.ElementTree as ET
 import webview
 from phones import Phones
 
-VERSION = '3.2'
+VERSION = '3.3'
 MAC = sys.platform == 'darwin'
 # PyInstaller unpacks bundled files to sys._MEIPASS
 UI = Path(getattr(sys, '_MEIPASS', Path(__file__).parent)) / 'ui'
@@ -53,6 +53,20 @@ class Bridge:
 
     def unlink_phone(self):
         return self._phones.call(self._phones.disconnect(), 2)
+
+    # whole-phone mode: changes the iPhone's own location (Apple developer location simulation)
+    def sim_start(self, key):
+        return self._phones.call(self._phones.sim_start(key), 180)
+
+    def sim_point(self, point):
+        return self._phones.call(self._phones.sim_update(point), 6)
+
+    def sim_stop(self):
+        return self._phones.call(self._phones.sim_stop(), 8)
+
+    def shutdown(self):
+        self.sim_stop()
+        self.unlink_phone()
 
     def info(self):
         return {'version': VERSION, 'platform': 'macOS' if MAC else 'Windows' if os.name == 'nt' else platform.system()}
@@ -108,7 +122,7 @@ if __name__ == '__main__':
     bridge = Bridge()
     window = webview.create_window('Wayline', html=page(), js_api=bridge,
                           width=1320, height=860, min_size=(980, 680), background_color='#262a35')
-    window.events.closed += bridge.unlink_phone
+    window.events.closed += bridge.shutdown
     if MAC:
         # WKWebView on macOS; pywebview picks the Cocoa backend by itself
         webview.start(user_agent='Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15 '+AGENT)

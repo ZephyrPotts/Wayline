@@ -16,7 +16,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-VERSION=3.2
+VERSION=3.3
 PY=${PYTHON:-python3}
 NOTARY_PROFILE=${NOTARY_PROFILE:-wayline-notary}
 ID=${DEVELOPER_ID:-}
@@ -33,7 +33,7 @@ python -m PyInstaller --noconfirm --windowed --name Wayline \
   --icon wayline.icns \
   --osx-bundle-identifier com.zephyr.wayline \
   --add-data "ui:ui" \
-  --collect-all webview --copy-metadata pymobiledevice3 --collect-data pygnuutils \
+  --collect-all webview --collect-all pymobiledevice3 --collect-all pmd_pytcp --collect-all pytun_pmd3 --collect-all pmd_net_addr --collect-all pmd_net_proto --collect-data pygnuutils \
   app.py
 
 APP=dist/Wayline.app

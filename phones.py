@@ -13,6 +13,7 @@ class Phones:
         self.lock = threading.Lock()
         self.targets = {}
         self.writer = None
+        self.sim = None  # (tunnel, dvt, location) while whole-phone mode is on
         self.loop = asyncio.new_event_loop()
         threading.Thread(target=self.loop.run_forever, daemon=True).start()
 
@@ -131,3 +132,98 @@ class Phones:
             self.drop()
         return {'ok': True}
 
+
+
+    # ---------- whole-phone mode ----------
+    # Uses Apple's developer location simulation, the same feature as Xcode's
+    # "Simulate Location". It lasts while Wayline holds the connection and ends
+    # when Wayline stops it or closes, so the phone returns to its real GPS.
+
+    async def sim_start(self, key):
+        from pymobiledevice3.remote.rsd_tunnel import PreferredRsdTunnel
+        from pymobiledevice3.services.mobile_image_mounter import auto_mount
+        from pymobiledevice3.services.dvt.instruments.dvt_provider import DvtProvider
+        from pymobiledevice3.services.dvt.instruments.location_simulation import LocationSimulation
+        from pymobiledevice3.exceptions import AlreadyMountedError, DeveloperModeIsNotEnabledError, DeveloperModeError
+        await self.sim_stop()
+        await self.disconnect()
+        if key not in self.targets:
+            return {'error': 'Choose your iPhone first, then try again.'}
+        serial, transport = self.targets[key]
+        if transport != 'USB':
+            return {'error': 'Connect the iPhone with a USB cable for whole-phone mode.'}
+        tunnel = dvt = loc = None
+        step = 'connect'
+        try:
+            tunnel = PreferredRsdTunnel(serial=serial, autopair=False)
+            rsd = await tunnel.aopen()
+            step = 'mount'
+            try:
+                await auto_mount(rsd)
+            except AlreadyMountedError:
+                pass
+            step = 'start'
+            dvt = DvtProvider(rsd)
+            await dvt.__aenter__()
+            loc = LocationSimulation(dvt)
+            await loc.__aenter__()
+            self.sim = (tunnel, dvt, loc)
+            return {'ok': True, 'version': rsd.product_version}
+        except (DeveloperModeIsNotEnabledError, DeveloperModeError):
+            msg = 'Turn on Developer Mode on the iPhone (Settings, Privacy & Security, Developer Mode), restart it, then try again.'
+        except (Exception, asyncio.CancelledError) as error:
+            if isinstance(error, asyncio.CancelledError):
+                await self._close(tunnel, dvt, loc)
+                raise
+            text = str(error).lower()
+            if 'developer mode' in text:
+                msg = 'Turn on Developer Mode on the iPhone (Settings, Privacy & Security, Developer Mode), restart it, then try again.'
+            elif step == 'connect':
+                msg = 'Could not connect. Unlock the iPhone, keep it plugged in by USB and tap Trust if asked.'
+            elif step == 'mount':
+                msg = 'Could not load Apple\u2019s developer tools onto the iPhone. Check your internet connection, unlock the phone and try again.'
+            else:
+                msg = 'The iPhone refused location simulation. Unlock it, check Developer Mode is on and try again.'
+        await self._close(tunnel, dvt, loc)
+        return {'error': msg}
+
+    async def _close(self, tunnel, dvt, loc):
+        for part, name in ((loc, 'loc'), (dvt, 'dvt')):
+            if part is not None:
+                try:
+                    await part.__aexit__(None, None, None)
+                except Exception:
+                    pass
+        if tunnel is not None:
+            try:
+                await tunnel.aclose()
+            except Exception:
+                pass
+
+    async def sim_update(self, point):
+        if not self.sim:
+            return {'error': 'Whole-phone mode stopped. Start it again from the phone button.'}
+        loc = self.sim[2]
+        try:
+            if point is None:
+                await loc.clear()
+            else:
+                a, b = map(float, point)
+                if not (-85 <= a <= 85 and -180 <= b <= 180):
+                    raise ValueError()
+                await loc.set(a, b)
+            return {'ok': True}
+        except (Exception, asyncio.CancelledError):
+            sim, self.sim = self.sim, None
+            await self._close(*sim)
+            return {'error': 'Lost the iPhone. Unlock it, check the cable and start again.'}
+
+    async def sim_stop(self):
+        if self.sim:
+            sim, self.sim = self.sim, None
+            try:
+                await asyncio.wait_for(sim[2].clear(), 4)
+            except Exception:
+                pass
+            await self._close(*sim)
+        return {'ok': True}

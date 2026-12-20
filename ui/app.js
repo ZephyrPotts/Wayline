@@ -1,13 +1,13 @@
 (()=>{
 'use strict'
 const $=id=>document.getElementById(id),show=(id,on)=>$(id).hidden=!on
-const VERSION='3.2'
+const VERSION='3.3'
 const modes=['Explore','Two-spot','Multi-spot','Joystick','Favourites','News','Settings']
 const paths=['M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21z M14.5 10a2.5 2.5 0 1 1-5 0a2.5 2.5 0 1 1 5 0','M6.5 17.5L17.5 6.5 M6.5 15a2.5 2.5 0 1 0 .01 0 M17.5 4a2.5 2.5 0 1 0 .01 0','M4 6h11a3 3 0 0 1 0 6H9a3 3 0 0 0 0 6h11 M4 4v4 M20 16v4','M12 3.5a8.5 8.5 0 1 0 .01 0 M12 9.5a2.5 2.5 0 1 0 .01 0','M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z','M4 5h13v14H6a2 2 0 0 1-2-2z M17 9h3v8a2 2 0 0 1-2 2 M7.5 9h6 M7.5 12.5h6 M7.5 16h4','M12 9a3 3 0 1 0 .01 0 M19.4 13.5l1.6 1.2-2 3.4-1.9-.7a7 7 0 0 1-2 1.2L14.8 21h-4l-.3-2.4a7 7 0 0 1-2-1.2l-1.9.7-2-3.4 1.6-1.2a7 7 0 0 1 0-2.3L4.6 10l2-3.4 1.9.7a7 7 0 0 1 2-1.2L10.8 3h4l.3 2.1a7 7 0 0 1 2 1.2l1.9-.7 2 3.4-1.6 1.2a7 7 0 0 1 0 2.3z']
 const tips=['Click the map to drop a marker','Click a start, then a finish','Click the map to add stops in order','Click a start, then drag the stick or use WASD']
 let api,state={saved:[],recent:[],prefs:{}},queue=Promise.resolve(),timer,mode=0,pts=[],road=[],pos=null,job=null,dir=[0,0],drag=false,revision=0
 let run={done:0,t:0},noise={x:0,y:0,v:0},sendTimer=null,routeLen=0,stopsAt=[0]
-let phones=[],scanning=false,linked=false,busy=false,start=null,sending=false,epoch=0,scanError=''
+let simOn=false,simCleared=false,phones=[],scanning=false,linked=false,busy=false,start=null,sending=false,epoch=0,scanError=''
 const prefs=()=>state.prefs||(state.prefs={})
 
 /* ---------- map ---------- */
@@ -241,6 +241,7 @@ function hero(){
  else if(job&&job.wait){word='At a stop';cls='paused';sub='Moving again in '+Math.ceil(job.wait)+' s'}
  else if(moving){word='Moving';cls='moving';sub=$('range').value+' km/h · '+(profile.get()==='foot'?'walking':profile.get()==='bike'?'cycling':'driving')+(job&&job.laps>1&&Number.isFinite(job.laps)?' · trip '+(job.laps-job.left+1)+' of '+job.laps:'')}
  if(linked)sub=(moving?'Sending to ':'Linked to ')+$('appName').textContent
+ if(simOn)sub=moving?'Moving your iPhone':'Your iPhone is here'
  if(mode>3){word='';cls='ready';sub=''}
  $('stateWord').textContent=word;$('stateWord').className=cls;$('dot').className='dot '+(linked&&cls==='ready'?'linked':cls);$('stateSub').textContent=sub
  const p=$('play');show('play',mode>0&&mode<4);document.querySelector('.state').hidden=mode>3
@@ -310,21 +311,24 @@ function feedback(message=''){$('feedback').textContent=message}
 function controls(){
  const d=chosen(),usb=d?.paired&&d.transport==='USB'
  $('deviceName').textContent=d?d.name:scanning?'Checking iPhones…':scanError?'Check connection':'No iPhone connected'
- $('deviceSub').textContent=linked?'App test running':d?[d.version?'iOS '+d.version:'',d.transport].filter(Boolean).join(' · '):''
+ $('deviceSub').textContent=simOn?'Location live':linked?'App test running':d?[d.version?'iOS '+d.version:'',d.transport].filter(Boolean).join(' · '):''
  $('details').textContent=d?(!d.paired?'Unlock the phone and tap Trust.':d.transport!=='USB'?'Wi-Fi detected. Connect USB for app tests.':'Paired via USB'+(typeof d.developer==='boolean'?' · Developer Mode '+(d.developer?'on':'off'):''))
  :scanning?'Looking for devices…':(scanError||'Connect an unlocked iPhone via USB, then refresh.')
  $('targets').disabled=linked||busy||scanning||!phones.length
  $('scan').disabled=linked||busy||scanning
- $('link').disabled=$('code').disabled=!usb||busy||scanning
+ $('link').disabled=$('code').disabled=!usb||busy||scanning||simOn
+ $('simGo').disabled=!usb||busy||scanning||linked
+ $('simEnd').disabled=busy
+ show('simOff',!simOn&&!linked);show('simLive',simOn)
  $('endTest').disabled=$('disconnect').disabled=busy
- show('endTest',linked);show('pair',!linked);show('linked',linked)
- $('status').textContent=linked?'App test':'Map preview'
- $('status').classList.toggle('live',linked)
- marker.setTooltipContent(linked?'App test':'Preview')
+ show('endTest',linked||simOn);$('endTest').textContent=simOn?'Stop':'End test';show('pair',!linked&&!simOn);show('linked',linked)
+ $('status').textContent=simOn?'Live on iPhone':linked?'App test':'Map preview'
+ $('status').classList.toggle('live',linked||simOn)
+ marker.setTooltipContent(simOn?'iPhone':linked?'App test':'Preview')
  hero();phoneWarning();guideStatus()
 }
 async function scan(){
- if(!api||busy||scanning||linked)return
+ if(!api||busy||scanning||linked||simOn)return
  scanning=true;controls()
  const old=$('targets').value
  try{const result=await api.devices();phones=result.devices||[];scanError=result.error||''}
@@ -375,14 +379,42 @@ $('pairForm').onsubmit=async e=>{
 }
 function unlinked(){linked=false;epoch++;$('status').title='';controls();scan()}
 $('endTest').onclick=$('disconnect').onclick=async()=>{
+ if(simOn)return simStop()
  busy=true;stop();controls()
  try{await api.unlink_phone()}finally{busy=false;unlinked();feedback('Test ended.')}
 }
+async function simStop(){
+ busy=true;stop();controls()
+ try{await api.sim_stop()}finally{busy=false;simOn=false;epoch++;controls();scan();note('Stopped. Your iPhone is back on its real location.')}
+}
+$('simEnd').onclick=simStop
+$('simGo').onclick=async()=>{
+ if(busy||linked||simOn||!chosen())return
+ busy=true;controls();feedback('Connecting to your iPhone… the first time can take a minute.')
+ try{
+  const r=await api.sim_start(chosen().key)
+  if(r.error)return feedback(r.error)
+  simOn=true;simCleared=false;epoch++;feedback()
+  if(!pos){const c=map.getCenter().wrap();if(mode>3)select(0);pts=[[c.lat,c.lng]];road=[];render()}
+  $('phones').close();note('Your iPhone now uses the marker as its location. Click the map to move it.')
+ }catch{feedback('Could not start. Unlock the iPhone and try again.')}
+ finally{busy=false;controls()}
+}
 async function push(){
- if(!linked||busy||sending)return
+ if(!(linked||simOn)||busy||sending)return
+ const p=sent()
+ if(simOn&&!p&&simCleared)return
  sending=true;const session=epoch
- try{const r=await api.send_point(sent());if(r.error)throw Error()}
- catch{if(epoch===session){stop();unlinked();note('Test disconnected. Open your test app and link again.',true)}}
+ try{
+  const r=simOn?await api.sim_point(p):await api.send_point(p)
+  if(r.error)throw Error(r.error)
+  if(simOn)simCleared=!p
+ }catch(e){
+  if(epoch!==session)return
+  stop()
+  if(simOn){simOn=false;epoch++;controls();scan();note(e.message||'Lost the iPhone. Start again from the phone button.',true)}
+  else{unlinked();note('Test disconnected. Open your test app and link again.',true)}
+ }
  finally{sending=false}
 }
 
@@ -421,6 +453,12 @@ function settingsView(){
 
 /* ---------- news ---------- */
 const NEWS=[
+ {v:'3.3',date:'20 December 2026',title:'Change your iPhone’s real location',items:[
+  'New: Start on iPhone moves the location for every app on the phone, like Xcode’s Simulate Location.',
+  'Works over USB with Developer Mode on. No admin prompt and no extra software.',
+  'Stop, or closing Wayline, puts the phone back on its real GPS.',
+  'Routes, joystick, GPS drift and pauses at stops all work in whole-phone mode.',
+  'Testing your own app with the Wayline receiver still works as before.']},
  {v:'3.2',date:'20 December 2026',title:'Setup guide, news and a cleaner look',items:[
   'A step-by-step setup guide opens on first launch, and any time from Settings.',
   'A clear warning in the middle of the screen when no iPhone is connected.',
@@ -465,10 +503,10 @@ $('wnRead').onclick=$('wnPill').onclick=()=>select(5)
 let phoneDismissed=false
 function phoneWarning(){
  const usb=phones.some(d=>d.paired&&d.transport==='USB')
- const want=!!api&&prefs().warnPhone!==false&&!phoneDismissed&&!linked&&!scanning&&!usb&&mode<4&&!$('guide').open&&!$('phones').open
+ const want=!!api&&prefs().warnPhone!==false&&!phoneDismissed&&!linked&&!simOn&&!scanning&&!usb&&mode<4&&!$('guide').open&&!$('phones').open
  if(want){const d=phones[0];$('nophoneText').textContent=d&&!d.paired?'Your iPhone is plugged in but not trusted yet. Unlock it and tap Trust This Computer.':d&&d.transport!=='USB'?'Your iPhone was found over Wi-Fi. Connect it with a USB cable to test your app.':scanError||'Plug your iPhone in with a USB cable and unlock it. You can still plan routes in preview.'}
  show('nophone',want)
- $('device').classList.toggle('warn',!usb&&!linked)
+ $('device').classList.toggle('warn',!usb&&!linked&&!simOn)
 }
 $('npDismiss').onclick=()=>{phoneDismissed=true;phoneWarning()}
 $('npScan').onclick=()=>{phoneDismissed=false;scan()}
@@ -485,11 +523,11 @@ const ART={
 function steps(){
  const mac=isMac
  return [
-  {art:'hello',title:'Welcome to Wayline',html:'<p>Wayline sends test locations from this computer to your own iPhone app while you build it. Plan a route, press Start and watch your app move.</p><p class="free">Completely free for all users.</p><p>This guide takes about two minutes.</p>'},
+  {art:'hello',title:'Welcome to Wayline',html:'<p>Wayline changes your iPhone’s location from this computer. Pick a spot or plan a route, press Start, and your phone follows the map.</p><p class="free">Completely free for all users.</p><p>This guide takes about two minutes.</p>'},
   {art:'pc',title:mac?'Get your Mac ready':'Get your PC ready',html:mac?'<p>Nothing to install. macOS already knows how to talk to an iPhone over USB.</p><p>Keep a USB cable handy for the next steps.</p>':'<ol><li>Install <b>Apple Devices</b> from the Microsoft Store.</li><li>Open it once so the Apple Mobile Device Service starts.</li><li>Keep a USB cable handy for the next steps.</li></ol>'},
-  {art:'code',title:'Add the receiver to your app',html:'<ol><li>In Xcode, add <code>WaylineReceiver.swift</code> and <code>AppLocationSource.swift</code> to your app target.</li><li>Feed your normal location into <code>AppLocationSource</code> and read positions from it.</li><li>Add <code>WaylineCheckView</code> to a debug screen and install a Debug build.</li></ol><p>Both files come with Wayline, and the README has the full steps. Release builds leave the receiver out.</p>'},
-  {art:'phone',title:'Plug in your iPhone',html:'<ol><li>Connect the iPhone with a USB cable and unlock it.</li><li>Tap <b>Trust This Computer</b> if it asks.</li><li>Turn on Developer Mode in Settings › Privacy &amp; Security if needed.</li></ol><div class="gStatus"><span class="dot" id="gDot"></span><span id="gPhone">Checking…</span><button id="gScan">Check again</button></div>'},
-  {art:'link',title:'Link and test',html:'<ol><li>Open your app’s debug screen and tap <b>Start Wayline</b>. A six-digit code appears.</li><li>Click the phone button in the bottom bar, enter the code and click <b>Link test</b>.</li><li>Click anywhere on the map. Your app gets that location.</li></ol><p>Press <b>Clear</b> or <b>End test</b> to hand your app back its normal location.</p>'}
+  {art:'code',title:'Turn on Developer Mode',html:'<ol><li>On the iPhone, open <b>Settings › Privacy &amp; Security</b>.</li><li>Scroll to the bottom and turn on <b>Developer Mode</b>.</li><li>Restart when asked, then tap <b>Turn On</b> after it starts up.</li></ol><p>If you can’t see Developer Mode yet, plug the iPhone in and open Wayline first; it often appears after a computer connects.</p>'},
+  {art:'phone',title:'Plug in your iPhone',html:'<ol><li>Connect the iPhone with a USB cable and unlock it.</li><li>Tap <b>Trust This Computer</b> if it asks.</li></ol><div class="gStatus"><span class="dot" id="gDot"></span><span id="gPhone">Checking…</span><button id="gScan">Check again</button></div>'},
+  {art:'link',title:'Change your location',html:'<ol><li>Click the phone button in the bottom bar and press <b>Start on iPhone</b>. The first time takes about a minute.</li><li>Click anywhere on the map, or plan a route and press <b>Start</b>.</li><li>Press <b>Stop</b> to put your iPhone back on its real location. Closing Wayline does the same.</li></ol><p>Building your own app? You can also link a debug build with the Wayline receiver instead.</p>'}
  ]
 }
 let gIndex=0

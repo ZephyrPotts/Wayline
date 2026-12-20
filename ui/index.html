@@ -142,8 +142,18 @@
  <div class="row"><h1 id="deviceTitle">iPhone</h1><button class="small" id="done">Done</button></div>
  <div class="row"><select id="targets" aria-label="Available phones"></select><button class="small" id="scan">Refresh</button></div>
  <p id="details"></p>
+ <section id="simOff">
+  <h2>Change your iPhone’s location</h2>
+  <p>Moves the location for every app on the phone, like Xcode’s Simulate Location. Needs Developer Mode on. The first start loads Apple’s developer tools onto the phone and can take a minute.</p>
+  <button id="simGo" class="primary wide">Start on iPhone</button>
+ </section>
+ <section id="simLive" hidden>
+  <h2>Live on your iPhone</h2>
+  <p>Your iPhone is using the marker as its location. Stop puts it back on its real GPS. Closing Wayline does the same.</p>
+  <button id="simEnd" class="danger">Stop</button>
+ </section>
  <section id="pair">
-  <h2>Link a development app</h2>
+  <h2>Or test your own app</h2>
   <p>Open your app’s debug build on the iPhone. Tap Start Wayline and enter the code below.</p>
   <form class="row" id="pairForm"><input id="code" class="mono" placeholder="6-digit code" aria-label="Code shown in the app" maxlength="6" pattern="[0-9]{6}" required inputmode="numeric"><button id="link" class="primary">Link test</button></form>
   <p>Requires the Wayline receiver in your app. Linking sends the current marker only to that build. Other apps keep their usual location.</p>
