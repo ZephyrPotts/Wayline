@@ -397,8 +397,7 @@ async function startSim(auto){
   const r=await api.sim_start(chosen().key)
   if(r.error){feedback(r.error);if(auto)note(r.error,true);return}
   simOn=true;simCleared=false;epoch++;feedback()
-  if(!pos){const c=map.getCenter().wrap();if(mode>3)select(0);pts=[[c.lat,c.lng]];road=[];render()}
-  $('phones').close();note('Your iPhone now uses the marker as its location. Click the map to move it.')
+  $('phones').close();note(pos?'Your iPhone now uses the marker as its location.':'Connected. Click the map to move your iPhone there.')
  }catch{feedback('Could not start. Unlock the iPhone and try again.')}
  finally{busy=false;controls()}
 }
